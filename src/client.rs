@@ -137,7 +137,7 @@ impl OpenfeedClient {
                 Some(LogoutResponse(res)) => {
                     let status = res.status.ok_or(OpenfeedError::DeserializeError())?;
                     match status.result() {
-                        Result::Success => { /* successfully logged out */ }
+                        Result::Success => return Ok(()),
                         _ => return Err(OpenfeedError::InvalidLogin(status.message)),
                     }
                 }
