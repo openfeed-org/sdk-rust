@@ -14,7 +14,7 @@ use crate::{
         SubscriptionType,
         instrument_definition::InstrumentType,
         instrument_request::Request as DefRequest,
-        openfeed_gateway_message::Data::{LoginResponse, LogoutResponse},
+        openfeed_gateway_message::Data::LoginResponse,
         openfeed_gateway_request::Data::{
             ExchangeRequest as ExchangeRequestData, InstrumentRequest as InstrumentRequestData,
             LoginRequest as LoginRequestData, LogoutRequest as LogoutRequestData,
@@ -120,7 +120,7 @@ impl OpenfeedClient {
         }
     }
 
-    /// Safely logs out and closes connection
+    /// Logs out and gracefully closes the connection.
     #[maybe_async::maybe_async]
     pub async fn disconnect(&self) -> OpenfeedResult<()> {
         let logout_request = OpenfeedGatewayRequest {
@@ -130,21 +130,7 @@ impl OpenfeedClient {
             })),
         };
         self.send_message(logout_request).await?;
-        self.connection().close().await?;
-
-        while let Some(gateway_response) = self.read_messages().await.next().await {
-            match gateway_response?.data {
-                Some(LogoutResponse(res)) => {
-                    let status = res.status.ok_or(OpenfeedError::DeserializeError())?;
-                    match status.result() {
-                        Result::Success => return Ok(()),
-                        _ => return Err(OpenfeedError::InvalidLogin(status.message)),
-                    }
-                }
-                _ => { /* drain feed until server closed conn */ }
-            }
-        }
-        Ok(())
+        self.connection().close().await
     }
 
     /// Subscribes to quotes for the given symbols.
